@@ -1,8 +1,17 @@
 import { useEffect, useRef } from 'react'
 import MessageBubble from './MessageBubble.jsx'
 import InputBar from './InputBar.jsx'
+import SettingsBar from './SettingsBar.jsx'
 
-export default function ChatWindow({ messages, streaming, error, onSend, onClearError }) {
+export default function ChatWindow({
+  messages,
+  streaming,
+  error,
+  model,
+  onModelChange,
+  onSend,
+  onClearError,
+}) {
   const bottomRef = useRef(null)
 
   // 新消息 / 流式更新时滚动到底部
@@ -23,7 +32,9 @@ export default function ChatWindow({ messages, streaming, error, onSend, onClear
         {messages.length === 0 ? (
           <div className="welcome">
             <h2>👋 你好，我是 DeepSeek AI 助手</h2>
-            <p>在下方输入消息开始对话，支持多轮流式聊天与会话历史持久化。</p>
+            <p>
+              在下方输入消息开始对话。支持 Markdown 渲染、深度思考、联网搜索与模型切换。
+            </p>
           </div>
         ) : (
           messages.map((msg, idx) => (
@@ -37,6 +48,7 @@ export default function ChatWindow({ messages, streaming, error, onSend, onClear
         <div ref={bottomRef} />
       </div>
 
+      <SettingsBar model={model} onModelChange={onModelChange} />
       <InputBar disabled={streaming} onSend={onSend} />
     </main>
   )
