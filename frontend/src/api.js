@@ -1,28 +1,85 @@
-// API 客户端：REST 请求 + SSE 流式聊天
+// API 客户端：REST 请求 + SSE 流式聊天（自动附加 JWT 认证头）
 // 统一使用相对路径 /api，开发环境由 Vite proxy、生产环境由 Nginx 转发到后端
 
 const BASE = '/api'
 
-async function request(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
-  if (!res.ok) {
-    let detail = `请求失败（HTTP ${res.status}）`
-    try {
-      const body = await res.json()
-      if (body.detail) detail = body.detail
-    } catch {
-      /* 忽略非 JSON 错误体 */
-    }
-    throw new Error(detail)
+const TOKEN_KEY = 'token'
+
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
   }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* localStorage 不可用（隐私模式等）时忽略 */
+  }
+}
+
+/** 携带状态码的 API 错误；unauthorized=true 表示登录态失效 */
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.unauthorized = status === 401
+  }
+}
+
+async function parseError(res) {
+  let detail = `请求失败（HTTP ${res.status}）`
+  try {
+    const body = await res.json()
+    if (typeof body.detail === 'string') {
+      detail = body.detail
+    } else if (Array.isArray(body.detail) && body.detail.length > 0) {
+      // FastAPI 422 校验错误：取第一条提示
+      const first = body.detail[0]
+      detail = first.msg ? `${first.loc?.slice(1).join('.') || '参数'}: ${first.msg}` : detail
+    }
+  } catch {
+    /* 非 JSON 错误体 */
+  }
+  return new ApiError(detail, res.status)
+}
+
+function authHeaders() {
+  const token = getStoredToken()
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+}
+
+async function request(path, options = {}) {
+  const res = await fetch(`${BASE}${path}`, { headers: authHeaders(), ...options })
+  if (!res.ok) throw await parseError(res)
   return res.status === 204 ? null : res.json()
 }
 
 export const api = {
   health: () => request('/health'),
+
+  // ===== 认证 =====
+  register: (username, password) =>
+    request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  login: (username, password) =>
+    request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  me: () => request('/auth/me'),
+
+  // ===== 会话 =====
   listConversations: () => request('/conversations'),
   createConversation: (title) =>
     request('/conversations', {
@@ -38,24 +95,15 @@ export const api = {
  * @param {number} conversationId 会话 ID
  * @param {string} message 用户消息
  * @param {{onToken?: (token: string) => void, onDone?: () => void}} callbacks
- * 流中出现 {"error": "..."} 事件时抛出 Error。
+ * 流中出现 {"error": "..."} 事件或 HTTP 非 2xx 时抛出 ApiError。
  */
 export async function streamChat(conversationId, message, { onToken, onDone } = {}) {
   const res = await fetch(`${BASE}/conversations/${conversationId}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({ message }),
   })
-  if (!res.ok) {
-    let detail = `请求失败（HTTP ${res.status}）`
-    try {
-      const body = await res.json()
-      if (body.detail) detail = body.detail
-    } catch {
-      /* 忽略非 JSON 错误体 */
-    }
-    throw new Error(detail)
-  }
+  if (!res.ok) throw await parseError(res)
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -85,7 +133,7 @@ export async function streamChat(conversationId, message, { onToken, onDone } = 
           } catch {
             continue // 跳过无法解析的片段
           }
-          if (parsed.error) throw new Error(parsed.error)
+          if (parsed.error) throw new ApiError(parsed.error, 200)
           if (parsed.token) onToken?.(parsed.token)
         }
       }

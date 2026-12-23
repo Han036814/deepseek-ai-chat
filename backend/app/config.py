@@ -21,5 +21,9 @@ class Settings(BaseSettings):
         "mysql+pymysql://root:root123@localhost:3306/deepseek_chat?charset=utf8mb4"
     )
 
+    # ===== JWT 认证 =====
+    jwt_secret: str = "dev-secret-key-please-change-in-production"
+    jwt_expire_hours: int = 168  # token 有效期，默认 7 天
+
 
 settings = Settings()
