@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import SourceList from './SourceList.jsx'
 import ThinkingPanel from './ThinkingPanel.jsx'
 
 /**
@@ -22,11 +23,24 @@ export default function MessageBubble({ message, typing }) {
         {isUser ? (
           message.content
         ) : (
-          <div className="markdown-body">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {message.content}
-            </ReactMarkdown>
-          </div>
+          <>
+            {message.searchStatus === 'searching' && (
+              <div className="search-status">
+                🔍 正在联网搜索：{message.searchQuery}…
+              </div>
+            )}
+            {message.searchStatus === 'search_failed' && (
+              <div className="search-status warn">
+                ⚠️ 联网搜索不可用，本次回复未参考网页信息
+              </div>
+            )}
+            <div className="markdown-body">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {message.content}
+              </ReactMarkdown>
+            </div>
+            {message.sources?.length > 0 && <SourceList sources={message.sources} />}
+          </>
         )}
         {typing &&
           !hasReasoning &&

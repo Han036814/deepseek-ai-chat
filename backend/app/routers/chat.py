@@ -23,6 +23,7 @@ from ..database import SessionLocal
 from ..deps import get_current_user
 from ..models import Conversation, Message, User
 from ..schemas import ChatRequest
+from ..search import build_search_context, web_search
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,23 @@ async def chat(
         reasoning_parts: list[str] = []  # R1 深度思考增量
         db = SessionLocal()
         try:
+            # ---- 联网搜索（可选）：先搜索再对话；失败自动降级 ----
+            api_messages = list(deepseek_messages)
+            if payload.web_search:
+                yield sse_event({"status": "searching", "query": user_text})
+                search_results = await web_search(user_text)
+                if search_results:
+                    yield sse_event({"sources": search_results})
+                    # 搜索结果作为 system 上下文注入本次请求（不落库）
+                    api_messages.insert(
+                        0,
+                        {"role": "system", "content": build_search_context(search_results)},
+                    )
+                else:
+                    yield sse_event(
+                        {"status": "search_failed", "reason": "无有效结果或搜索服务不可用"}
+                    )
+
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(60.0, connect=10.0)
             ) as client:
@@ -132,7 +150,7 @@ async def chat(
                     },
                     json={
                         "model": model,
-                        "messages": deepseek_messages,
+                        "messages": api_messages,
                         "stream": True,
                     },
                 ) as resp:

@@ -18,7 +18,7 @@
 | F3 | 流式聊天 | 用户消息 → SSE 逐 token 流式返回，前端实时渲染 |
 | F4 | Markdown 渲染 | AI 回复按 Markdown 渲染（标题/列表/代码块/表格/链接/引用等），流式过程中实时增量渲染 |
 | F5 | 深度思考 | 选择 DeepSeek-R1 时，思考过程（reasoning_content）实时流式输出，前端以可折叠面板展示，随消息持久化，刷新后可回看 |
-| F6 | 联网搜索 | 可开启联网搜索：后端经 DuckDuckGo 检索 top5 结果注入模型上下文，前端显示「搜索中」状态与来源列表；搜索失败自动降级为普通对话 |
+| F6 | 联网搜索 | 可开启联网搜索：后端经必应（Bing，国内可用、免 Key）检索 top5 结果注入模型上下文，前端显示「搜索中」状态与来源列表；搜索失败自动降级为普通对话 |
 | F7 | 模型切换 | DeepSeek-V3（deepseek-chat，快速）/ DeepSeek-R1（deepseek-reasoner，深度思考）下拉切换，与「深度思考」开关双向联动 |
 | F8 | 历史持久化 | 用户消息、AI 回复（含思考过程）均存 MySQL，刷新/重登后完整恢复 |
 | F9 | 错误处理 | Key 未配置、网络错误、搜索失败、认证过期等均有明确提示，失败路径回滚脏数据 |
@@ -37,7 +37,7 @@
 | 认证 | PyJWT + bcrypt | — | HS256 JWT；bcrypt 自适应成本加盐哈希（不用明文/MD5） |
 | ORM | SQLAlchemy 2.0 + PyMySQL | — | 成熟稳定 |
 | HTTP 客户端 | httpx | — | 异步流式，代理 DeepSeek |
-| 联网搜索 | ddgs（DuckDuckGo） | — | **免 API Key** 的搜索库，失败可降级 |
+| 联网搜索 | httpx + lxml 解析必应结果页 | — | **国内可用、免 API Key**；失败降级（生产建议换官方搜索 API） |
 | 数据库 | MySQL | 8.0 | 关系型存储 |
 | 容器化 | Docker + Docker Compose + Nginx | — | 三容器编排、静态托管与反向代理 |
 
@@ -74,8 +74,8 @@ backend/
 │   └── routers/
 │       ├── auth.py          # 注册 / 登录 / 当前用户
 │       ├── conversations.py # 会话 CRUD + 重命名（均按用户隔离）
-│       ├── chat.py          # SSE 流式聊天（模型切换/深度思考/联网搜索）
-│       └── search.py        # DuckDuckGo 联网搜索封装
+│       └── chat.py          # SSE 流式聊天（模型切换/深度思考/联网搜索）
+│   ├── search.py            # 联网搜索封装（必应结果页解析，15s 超时，失败降级）
 ├── tests/
 │   └── smoke_test.py    # SQLite 内存级集成冒烟测试（认证/CRUD/重命名/聊天错误路径）
 ├── requirements.txt
@@ -181,7 +181,7 @@ data: [DONE]                                                    ← 正常结束
 
 1. 认证 + 校验会话属主（非本人 → `404`，防止越权探测）；
 2. 校验 model 白名单；用户消息落库（标题自动生成/更新 updated_at）；
-3. **联网搜索**（若开启）：DuckDuckGo 检索用户消息 top5 → 发 `sources` 事件 → 结果组装为 system 上下文注入本次请求（**不落库**）；15s 超时或失败 → 发 `search_failed` 后按无搜索继续；
+3. **联网搜索**（若开启）：必应检索用户消息 top5 → 发 `sources` 事件 → 结果组装为 system 上下文注入本次请求（**不落库**）；15s 超时或失败 → 发 `search_failed` 后按无搜索继续；
 4. 调用 DeepSeek `/chat/completions`（`stream: true`，model 按请求）；
 5. R1 时 `delta.reasoning_content` → `{"reasoning"}` 事件并累积；`delta.content` → `{"token"}` 事件并累积；
 6. 流正常结束：assistant 消息（content + reasoning）落库，发 `[DONE]`；

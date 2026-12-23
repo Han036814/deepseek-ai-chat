@@ -1,13 +1,9 @@
 /**
- * 聊天设置栏：模型切换下拉 + 深度思考开关。
+ * 聊天设置栏：模型切换 + 深度思考开关 + 联网搜索开关。
  * 深度思考开关与模型选择双向联动：开=R1（deepseek-reasoner），关=V3（deepseek-chat）。
  */
-export default function SettingsBar({ model, onModelChange }) {
+export default function SettingsBar({ model, onModelChange, webSearch, onWebSearchChange }) {
   const deepThinking = model === 'deepseek-reasoner'
-
-  const toggleDeepThinking = () => {
-    onModelChange(deepThinking ? 'deepseek-chat' : 'deepseek-reasoner')
-  }
 
   return (
     <div className="settings-bar">
@@ -27,11 +23,26 @@ export default function SettingsBar({ model, onModelChange }) {
           aria-checked={deepThinking}
           aria-label="深度思考开关"
           className={`toggle-switch ${deepThinking ? 'on' : ''}`}
-          onClick={toggleDeepThinking}
+          onClick={() => onModelChange(deepThinking ? 'deepseek-chat' : 'deepseek-reasoner')}
         >
           <span className="toggle-knob" />
         </button>
-        {deepThinking && <span className="setting-hint">R1 将展示思考过程</span>}
+        {deepThinking && <span className="setting-hint">展示思考过程</span>}
+      </div>
+
+      <div className="setting-item">
+        <span className="setting-label">🌐 联网搜索</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={webSearch}
+          aria-label="联网搜索开关"
+          className={`toggle-switch ${webSearch ? 'on' : ''}`}
+          onClick={() => onWebSearchChange(!webSearch)}
+        >
+          <span className="toggle-knob" />
+        </button>
+        {webSearch && <span className="setting-hint">回答将参考网页结果</span>}
       </div>
     </div>
   )

@@ -54,6 +54,7 @@ function ChatApp({ user, onLogout }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [model, setModel] = useState('deepseek-chat') // 模型切换：V3 / R1
+  const [webSearch, setWebSearch] = useState(false) // 联网搜索开关
 
   // 统一错误处理：401 → 退出登录；其他 → 显示错误条
   const handleError = useCallback(
@@ -149,6 +150,9 @@ function ChatApp({ user, onLogout }) {
       role: 'assistant',
       content: '',
       reasoning: '', // R1 深度思考过程（流式累积）
+      searchStatus: null, // searching / search_failed / null
+      searchQuery: '',
+      sources: [], // 联网搜索来源
       created_at: now,
     }
     setMessages((prev) => [
@@ -163,6 +167,25 @@ function ChatApp({ user, onLogout }) {
     try {
       await streamChat(convId, text, {
         model,
+        webSearch,
+        onStatus: (status, detail) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantPlaceholder.id
+                ? {
+                    ...m,
+                    searchStatus: status,
+                    searchQuery: status === 'searching' ? detail : m.searchQuery,
+                  }
+                : m,
+            ),
+          )
+        },
+        onSources: (sources) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantPlaceholder.id ? { ...m, sources } : m)),
+          )
+        },
         onReasoning: (chunk) => {
           reasoningAcc += chunk
           const snapshot = reasoningAcc
@@ -219,6 +242,8 @@ function ChatApp({ user, onLogout }) {
         error={error}
         model={model}
         onModelChange={setModel}
+        webSearch={webSearch}
+        onWebSearchChange={setWebSearch}
         onSend={handleSend}
         onClearError={() => setError(null)}
       />
