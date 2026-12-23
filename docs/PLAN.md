@@ -25,7 +25,7 @@
 | T8 Markdown 流式渲染 | `feature/markdown` | react-markdown + remark-gfm + 元素样式，流式增量渲染 | assistant 回复代码块/表格/列表正确渲染，构建通过 | 5 |
 | T9 模型切换 | `feature/model-switch` | 后端 model 白名单参数、前端模型下拉 + 设置栏 | V3/R1 可切换并正确传参，非法模型 400 | 5 |
 | T10 深度思考 | `feature/deep-thinking` | R1 reasoning_content 流式事件、messages.reasoning 持久化、前端 ThinkingPanel 折叠面板 | R1 对话思考过程实时展示、刷新后可回看 | 10 |
-| T11 联网搜索 | `feature/web-search` | ddgs 搜索封装、sources/searching 事件、上下文注入、前端搜索开关 + 来源展示 + 失败降级 | 开启搜索后显示来源链接；断网/失败时降级不报错 | 10 |
+| T11 联网搜索 | `feature/web-search` | 必应搜索封装（httpx+lxml，国内可用免 Key）、sources/searching 事件、上下文注入、前端搜索开关 + 来源展示 + 失败降级 | 开启搜索后显示来源链接；断网/失败时降级不报错 | 10 |
 | T12 会话重命名 | `feature/conversation-mgmt` | PUT 重命名接口、前端内联编辑 | 重命名生效且刷新后保持；非本人会话 404 | 5 |
 | T13 远程交付 | — | GitHub 建仓、main 保护、推 dev、PR 合并 | main 受保护（禁推/禁删/必须 PR）；PR 记录存在 | 15（流程规范第4、5条） |
 
@@ -77,8 +77,8 @@ Settings → Branches → protection rule → `main`：Require a pull request be
 | Docker Desktop 未安装 | M6 无法实测 | 文件已就绪+YAML 校验；用户安装后立即验证 |
 | GitHub Token 未提供 | T13 阻塞 | 用户创建 classic PAT（repo scope）后全自动执行 |
 | DeepSeek API Key 未提供 | 真实对话不可用 | 无 Key 时返回明确错误（已实现）；引导用户平台注册充值 |
-| DuckDuckGo 搜索可能被限流 | 联网搜索不稳定 | 15s 超时 + 失败降级为普通对话 + 前端提示，不影响主流程 |
-| bcrypt/PyJWT/ddgs 版本兼容 | 构建失败 | 锁定实测可用的版本号写入 requirements.txt |
+| DuckDuckGo（ddgs）国内网络不可达（实测超时） | 联网搜索无法使用 | **已改在必应结果页解析方案**（实测国内 0.7s 可达）；15s 超时 + 失败降级为普通对话 + 前端提示 |
+| bcrypt/PyJWT/lxml 版本兼容 | 构建失败 | 锁定实测可用的版本号写入 requirements.txt |
 | v1→v2 数据库结构变更 | 旧库缺列报错 | 全新部署无影响；旧库 `docker compose down -v` 重建（README 注明） |
 | GitHub 网络 | 推送慢 | 重试 / 代理 |
 

@@ -83,3 +83,6 @@ class ChatRequest(BaseModel):
         default="deepseek-chat",
         description="模型：deepseek-chat（V3 快速）/ deepseek-reasoner（R1 深度思考）",
     )
+    web_search: bool = Field(
+        default=False, description="是否联网搜索（DuckDuckGo，结果注入上下文并展示来源）"
+    )

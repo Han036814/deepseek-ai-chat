@@ -9,6 +9,8 @@ export default function ChatWindow({
   error,
   model,
   onModelChange,
+  webSearch,
+  onWebSearchChange,
   onSend,
   onClearError,
 }) {
@@ -48,7 +50,12 @@ export default function ChatWindow({
         <div ref={bottomRef} />
       </div>
 
-      <SettingsBar model={model} onModelChange={onModelChange} />
+      <SettingsBar
+        model={model}
+        onModelChange={onModelChange}
+        webSearch={webSearch}
+        onWebSearchChange={onWebSearchChange}
+      />
       <InputBar disabled={streaming} onSend={onSend} />
     </main>
   )

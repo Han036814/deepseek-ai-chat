@@ -131,6 +131,9 @@ def run_tests(client: TestClient):
     r = client.post(f"/api/conversations/{conv_id}/chat", headers=headers, json={"message": "你好", "model": "deepseek-reasoner"})
     check("合法模型 R1 → 200 SSE（无 Key 时 error 事件）", r.status_code == 200 and '"error"' in r.text, f"{r.status_code} {r.text[:120]}")
 
+    r = client.post(f"/api/conversations/{conv_id}/chat", headers=headers, json={"message": "你好", "web_search": True})
+    check("web_search 参数被接受 → 200 SSE（无 Key 时 error 事件）", r.status_code == 200 and '"error"' in r.text, f"{r.status_code} {r.text[:120]}")
+
     r = client.get(f"/api/conversations/{conv_id}/messages", headers=headers)
     check("失败后用户消息已回滚（0 条）", r.status_code == 200 and len(r.json()) == 0, r.text[:150])
 
