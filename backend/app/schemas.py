@@ -78,3 +78,7 @@ class ChatRequest(BaseModel):
     """聊天请求体。"""
 
     message: str = Field(..., min_length=1, max_length=8000, description="用户消息内容")
+    model: str = Field(
+        default="deepseek-chat",
+        description="模型：deepseek-chat（V3 快速）/ deepseek-reasoner（R1 深度思考）",
+    )

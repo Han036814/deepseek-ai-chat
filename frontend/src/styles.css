@@ -592,6 +592,39 @@ body {
   font-size: 13px;
 }
 
+/* ===== 设置栏（模型切换等） ===== */
+.settings-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 8% 0;
+  flex-wrap: wrap;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.setting-item select {
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.setting-item select:focus {
+  border-color: var(--accent);
+}
+
 /* ===== 输入区 ===== */
 .input-bar {
   display: flex;

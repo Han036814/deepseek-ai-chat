@@ -53,6 +53,7 @@ function ChatApp({ user, onLogout }) {
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [model, setModel] = useState('deepseek-chat') // 模型切换：V3 / R1
 
   // 统一错误处理：401 → 退出登录；其他 → 显示错误条
   const handleError = useCallback(
@@ -159,6 +160,7 @@ function ChatApp({ user, onLogout }) {
     let acc = '' // 跨 token 回调累积 AI 回复全文
     try {
       await streamChat(convId, text, {
+        model,
         onToken: (token) => {
           acc += token
           const snapshot = acc
@@ -204,6 +206,8 @@ function ChatApp({ user, onLogout }) {
         messages={messages}
         streaming={streaming}
         error={error}
+        model={model}
+        onModelChange={setModel}
         onSend={handleSend}
         onClearError={() => setError(null)}
       />

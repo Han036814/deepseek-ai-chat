@@ -119,10 +119,17 @@ def run_tests(client: TestClient):
     r = client.post(f"/api/conversations/{conv_id}/chat", headers=other_headers, json={"message": "你好"})
     check("其他用户向他人会话发消息 → 404", r.status_code == 404, f"{r.status_code}")
 
+    print("== 模型切换 ==")
+    r = client.post(f"/api/conversations/{conv_id}/chat", headers=headers, json={"message": "你好", "model": "gpt-4"})
+    check("非法模型 → 400", r.status_code == 400, f"{r.status_code} {r.text[:120]}")
+
     print("== 聊天错误路径（未配置 API Key） ==")
     r = client.post(f"/api/conversations/{conv_id}/chat", headers=headers, json={"message": "你好"})
     check("聊天请求 → 200（SSE 流）", r.status_code == 200, f"{r.status_code} {r.text[:120]}")
     check("SSE 流包含 error 事件（未配置 Key）", '"error"' in r.text, r.text[:200])
+
+    r = client.post(f"/api/conversations/{conv_id}/chat", headers=headers, json={"message": "你好", "model": "deepseek-reasoner"})
+    check("合法模型 R1 → 200 SSE（无 Key 时 error 事件）", r.status_code == 200 and '"error"' in r.text, f"{r.status_code} {r.text[:120]}")
 
     r = client.get(f"/api/conversations/{conv_id}/messages", headers=headers)
     check("失败后用户消息已回滚（0 条）", r.status_code == 200 and len(r.json()) == 0, r.text[:150])

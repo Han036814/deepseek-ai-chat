@@ -94,14 +94,14 @@ export const api = {
  * 发送聊天消息并消费 SSE 流。
  * @param {number} conversationId 会话 ID
  * @param {string} message 用户消息
- * @param {{onToken?: (token: string) => void, onDone?: () => void}} callbacks
+ * @param {{model?: string, onToken?: (token: string) => void, onDone?: () => void}} callbacks
  * 流中出现 {"error": "..."} 事件或 HTTP 非 2xx 时抛出 ApiError。
  */
-export async function streamChat(conversationId, message, { onToken, onDone } = {}) {
+export async function streamChat(conversationId, message, { model, onToken, onDone } = {}) {
   const res = await fetch(`${BASE}/conversations/${conversationId}/chat`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, ...(model ? { model } : {}) }),
   })
   if (!res.ok) throw await parseError(res)
 

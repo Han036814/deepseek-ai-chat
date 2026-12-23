@@ -30,6 +30,9 @@ router = APIRouter(prefix="/api/conversations", tags=["chat"])
 
 DEFAULT_TITLE = "新会话"
 
+# 模型白名单（模型切换）：deepseek-chat=V3 快速对话，deepseek-reasoner=R1 深度思考
+ALLOWED_MODELS = {"deepseek-chat", "deepseek-reasoner"}
+
 # SSE 响应头：X-Accel-Buffering 确保 Nginx 不缓冲流式输出
 SSE_HEADERS = {
     "Cache-Control": "no-cache",
@@ -65,6 +68,14 @@ async def chat(
     user_text = payload.message.strip()
     if not user_text:
         raise HTTPException(status_code=400, detail="消息内容不能为空")
+
+    # 模型白名单校验（非法模型 → 400，不泄露内部配置）
+    model = payload.model
+    if model not in ALLOWED_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的模型：{model}。允许值：{', '.join(sorted(ALLOWED_MODELS))}",
+        )
 
     # ---- 阶段一：校验会话属主、用户消息落库、加载历史（短会话，用完即关）----
     db = SessionLocal()
@@ -119,7 +130,7 @@ async def chat(
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": settings.deepseek_model,
+                        "model": model,
                         "messages": deepseek_messages,
                         "stream": True,
                     },
