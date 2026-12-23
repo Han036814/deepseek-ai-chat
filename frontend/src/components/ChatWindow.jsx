@@ -7,6 +7,7 @@ export default function ChatWindow({
   messages,
   streaming,
   error,
+  models,
   model,
   onModelChange,
   webSearch,
@@ -51,6 +52,7 @@ export default function ChatWindow({
       </div>
 
       <SettingsBar
+        models={models}
         model={model}
         onModelChange={onModelChange}
         webSearch={webSearch}

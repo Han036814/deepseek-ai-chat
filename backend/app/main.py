@@ -46,3 +46,14 @@ app.include_router(chat.router)
 @app.get("/api/health", tags=["health"], summary="健康检查")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/models", tags=["models"], summary="可用模型列表（供前端模型切换下拉）")
+def list_models() -> list[dict]:
+    """返回逻辑模型 ID 与服务商实际模型名标签（由 MODEL_CHAT/MODEL_REASONER 配置生成）。"""
+    from .config import settings
+
+    return [
+        {"id": "deepseek-chat", "label": f"{settings.model_chat}（快速）"},
+        {"id": "deepseek-reasoner", "label": f"{settings.model_reasoner}（深度思考）"},
+    ]

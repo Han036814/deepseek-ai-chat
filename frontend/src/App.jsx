@@ -53,8 +53,17 @@ function ChatApp({ user, onLogout }) {
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [model, setModel] = useState('deepseek-chat') // 模型切换：V3 / R1
+  const [model, setModel] = useState('deepseek-chat') // 逻辑模型：chat / reasoner
+  const [models, setModels] = useState([]) // 后端下发的可选模型（含实际模型名标签）
   const [webSearch, setWebSearch] = useState(false) // 联网搜索开关
+
+  // 拉取可用模型列表（失败时 SettingsBar 回退静态选项）
+  useEffect(() => {
+    api
+      .listModels()
+      .then(setModels)
+      .catch(() => {})
+  }, [])
 
   // 统一错误处理：401 → 退出登录；其他 → 显示错误条
   const handleError = useCallback(
@@ -251,6 +260,7 @@ function ChatApp({ user, onLogout }) {
         messages={messages}
         streaming={streaming}
         error={error}
+        models={models}
         model={model}
         onModelChange={setModel}
         webSearch={webSearch}
