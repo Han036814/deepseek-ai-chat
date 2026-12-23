@@ -1,142 +1,124 @@
 # DeepSeek AI 聊天应用 — 项目计划文档（PLAN）
 
-> 版本：v1.0 ｜ 日期：2026-12-23 ｜ 关联文档：[SPEC.md](./SPEC.md)
+> 版本：v2.0 ｜ 日期：2026-12-23 ｜ 关联文档：[SPEC.md](./SPEC.md)
+> v2.0 变更：新增功能需求（登录注册、Markdown 渲染、深度思考、联网搜索、模型切换、会话重命名）对应任务 T6–T12
 
 ## 1. 任务分解（WBS）
 
-每个任务对应一个独立的 `feature/*` 分支，开发完成后合并回 `dev`。
+每个任务对应一个 `feature/*` 分支（从 dev 拉出，`--no-ff` 合并回 dev 后删除分支）。
 
-### T1 项目文档与仓库骨架（分支：`feature/docs`）
+### ✅ 已完成（v1.0 范围）
 
-- **目标**：产出规格设计文档、计划文档，建立仓库基础规范。
-- **交付物**：`docs/SPEC.md`、`docs/PLAN.md`、`README.md`、`.gitignore`
-- **验收标准**：文档覆盖架构、数据库、API、前端、容器化设计；`.gitignore` 排除 `.env`、`node_modules`、`__pycache__` 等。
+| 任务 | 分支 | 交付物 | 状态 |
+|------|------|--------|------|
+| T1 项目文档与骨架 | `feature/docs` | SPEC/PLAN v1.0、README、.gitignore | ✅ 已合并 |
+| T2 后端基础 | `feature/backend` | FastAPI 会话 CRUD + SSE 聊天 + MySQL | ✅ 已合并（冒烟通过） |
+| T3 前端基础 | `feature/frontend` | React 聊天界面（会话/流式/历史） | ✅ 已合并（构建通过） |
+| T4 容器化 | `feature/docker` | Dockerfile×2、nginx.conf、docker-compose.yml | ✅ 已合并（YAML 校验通过，待 Docker 环境实测） |
 
-### T2 后端开发（分支：`feature/backend`）
+### 🆕 v2.0 功能任务
 
-- **目标**：实现 FastAPI 后端全部接口。
-- **交付物**：
-  - `backend/app/`：config、database、models、schemas、main
-  - `backend/app/routers/`：conversations.py（会话 CRUD）、chat.py（SSE 流式聊天）
-  - `backend/requirements.txt`、`backend/.env.example`
-- **验收标准**：
-  - 6 个接口符合 SPEC 第 5 节规格；
-  - `/docs`（Swagger）可访问；
-  - 聊天接口正确代理 DeepSeek 流式响应，消息正确落库；
-  - API Key 缺失时返回明确错误且不产生脏数据。
+| 任务 | 分支 | 内容 | 验收标准 | 对应分值 |
+|------|------|------|----------|----------|
+| T6 文档升级 v2.0 | `feature/docs-v2` | SPEC/PLAN 增补新功能规格与计划 | 文档覆盖全部 7 项功能需求 | — |
+| T7 登录注册 | `feature/auth` | users 表、bcrypt、JWT（register/login/me）、会话按用户隔离、前端 AuthPage + token 管理 + 退出登录 | 冒烟测试：注册/重复注册/登录/错误密码/未认证 401/隔离 全通过 | 10 |
+| T8 Markdown 流式渲染 | `feature/markdown` | react-markdown + remark-gfm + 元素样式，流式增量渲染 | assistant 回复代码块/表格/列表正确渲染，构建通过 | 5 |
+| T9 模型切换 | `feature/model-switch` | 后端 model 白名单参数、前端模型下拉 + 设置栏 | V3/R1 可切换并正确传参，非法模型 400 | 5 |
+| T10 深度思考 | `feature/deep-thinking` | R1 reasoning_content 流式事件、messages.reasoning 持久化、前端 ThinkingPanel 折叠面板 | R1 对话思考过程实时展示、刷新后可回看 | 10 |
+| T11 联网搜索 | `feature/web-search` | ddgs 搜索封装、sources/searching 事件、上下文注入、前端搜索开关 + 来源展示 + 失败降级 | 开启搜索后显示来源链接；断网/失败时降级不报错 | 10 |
+| T12 会话重命名 | `feature/conversation-mgmt` | PUT 重命名接口、前端内联编辑 | 重命名生效且刷新后保持；非本人会话 404 | 5 |
+| T13 远程交付 | — | GitHub 建仓、main 保护、推 dev、PR 合并 | main 受保护（禁推/禁删/必须 PR）；PR 记录存在 | 15（流程规范第4、5条） |
 
-### T3 前端开发（分支：`feature/frontend`）
+**执行顺序**：T6 → T7 → T8 → T9 → T10 → T11 → T12 →（Docker 就绪后容器端到端验证）→ T13。
 
-- **目标**：实现 React 聊天界面。
-- **交付物**：Vite + React 项目（`frontend/`），组件见 SPEC 6.2，含 Vite 代理配置与样式。
-- **验收标准**：
-  - 会话的新建/切换/删除可用；
-  - 聊天流式逐字渲染正常；
-  - `npm run build` 无错误；
-  - 刷新页面后历史消息可恢复。
-
-### T4 容器化（分支：`feature/docker`）
-
-- **目标**：Docker 化并编排三个容器。
-- **交付物**：
-  - `frontend/Dockerfile`（多阶段：node 构建 + nginx 托管）、`frontend/nginx.conf`
-  - `backend/Dockerfile`
-  - `docker-compose.yml`（db + backend + frontend，健康检查、数据卷、网络）
-  - `.env.example`、README 部署章节
-- **验收标准**：
-  - `docker compose up -d --build` 一键启动；
-  - 三容器状态 healthy/running；
-  - 浏览器访问 `http://localhost:8080` 可正常聊天；
-  - 重启容器后会话数据不丢失（具名卷）。
-
-### T5 远程仓库与 PR 交付
-
-- **目标**：完成远程协作与合并流程。
-- **步骤**：
-  1. GitHub 创建远程仓库（空仓库，不初始化 README）；
-  2. 配置 **main 分支保护**：禁止直接推送、禁止删除、合并必须通过 PR（对应规范第 5 条）；
-  3. 推送 `dev` 分支到远程；
-  4. 发起 PR：`dev` → `main`，评审后合并（对应规范第 4 条）；
-  5. 验证 main 分支保护生效（直接 push main 被拒绝）。
-- **验收标准**：远程 main 受保护；PR 记录存在；本地 main 与远程同步。
-
-## 2. GitFlow 工作流规范（全员强制遵守）
+## 2. GitFlow 工作流规范（强制遵守）
 
 ### 2.1 分支模型
 
 ```
-main    ●──────────────────────────────●  ← 仅接受 PR 合并，禁止直接 commit/push
-         \                            ↑
-dev       ●──●──●──●──●──●──●──●─────┘  ← 集成分支，PR 合并时 squash/merge 均可
-           \      \      \
-feature/   ●─●    ●─●    ●─●           ← 每个任务一个分支，从 dev 拉出，完成后并回 dev
+main    ●──────────────────────────────────────●   ← 受保护：仅接受 PR 合并
+         \                                    ↑
+dev       ●─●─●─●─●─●─●─●─●─●─●─●─●─●─────────┘   ← 集成分支
+           \  \  \      \
+feature/    ●  ●  ●      ●  ●  ●  ●               ← 每任务一分支：dev 拉出 → 合并回 dev → 删除
 ```
 
 ### 2.2 强制规则
 
-1. **main 分支**：受保护分支，**不允许**直接修改、提交、推送；只通过 PR 从 dev 合入。
-2. **dev 分支**：唯一集成分支；所有 feature 完成后合并到此。
-3. **feature 分支**：
-   - 命名：`feature/<任务短名>`，如 `feature/backend`、`feature/docker`；
-   - 必须从 `dev` 最新状态拉出；
-   - 开发完毕合并回 `dev`，使用 `--no-ff` 保留合并记录；
-   - 合并后删除该 feature 分支。
-4. **禁止**：向 main 直接 push；在 feature 分支之间互相合并；force push 到 dev/main。
+1. **main**：禁止直接修改、提交、推送；只通过 PR 从 dev 合入；
+2. **dev**：唯一集成分支，feature 完成后合并到此（`--no-ff` 保留合并节点）；
+3. **feature/**：命名 `feature/<任务短名>`；必须基于 dev 最新状态；完成后合并回 dev 并删除；
+4. **禁止**：直接 push main、feature 间互并、force push dev/main。
 
 ### 2.3 提交规范（Conventional Commits）
 
-| 前缀 | 用途 | 示例 |
-|------|------|------|
-| `docs:` | 文档 | `docs: 添加规格设计文档与计划文档` |
-| `feat:` | 新功能 | `feat: 实现会话CRUD与流式聊天接口` |
-| `fix:` | 缺陷修复 | `fix: 修复流式中断后的脏数据问题` |
-| `chore:` | 杂项/构建 | `chore: 添加docker-compose编排` |
-| `style:` | 样式 | `style: 优化消息气泡布局` |
+`feat:` 新功能 ｜ `fix:` 修复 ｜ `docs:` 文档 ｜ `chore:` 构建/杂项 ｜ `style:` 样式 ｜ `test:` 测试
 
-### 2.4 远程保护配置（GitHub）
+### 2.4 远程保护（GitHub，T13 执行）
 
-- Settings → Branches → Add branch protection rule → `main`：
-  - ✅ Require a pull request before merging（合并必须走 PR）
-  - ✅ 禁止 force push / 禁止删除分支（Restrict deletions / Allow force pushes: off）
+Settings → Branches → protection rule → `main`：Require a pull request before merging ✅；Allow deletions ❌；Allow force pushes ❌。
 
 ## 3. 里程碑
 
-| 里程碑 | 内容 | 对应任务 | 计划完成 |
-|--------|------|----------|----------|
-| M1 | 文档就绪，仓库骨架完成 | T1 | 2026-12-23 |
-| M2 | 后端接口全部可用（Swagger 自测通过） | T2 | 2026-12-23 |
-| M3 | 前端完成，前后端联调通过 | T3 | 2026-12-23 |
-| M4 | 容器化部署成功，一键启动 | T4 | 2026-12-23 |
-| M5 | 远程仓库、分支保护、PR 合并交付 | T5 | 2026-12-23 |
+| 里程碑 | 内容 | 任务 | 状态 |
+|--------|------|------|------|
+| M1 | 文档 + 骨架 + 基础前后端 + 容器文件 | T1–T4 | ✅ 完成 |
+| M2 | 登录注册（多用户隔离） | T7 | ⏳ |
+| M3 | Markdown 渲染 + 模型切换 | T8–T9 | ⏳ |
+| M4 | 深度思考 + 联网搜索 | T10–T11 | ⏳ |
+| M5 | 会话重命名 + 全量测试 | T12 + 冒烟 | ⏳ |
+| M6 | Docker 端到端验证 | T4 实测 | ⏳（等 Docker Desktop） |
+| M7 | 远程仓库 + 分支保护 + PR 交付 | T13 | ⏳（等 GitHub Token） |
 
 ## 4. 依赖与风险
 
-| 风险/依赖 | 影响 | 应对措施 |
-|-----------|------|----------|
-| 本机未安装 Docker | T4 无法验证 | 需安装 Docker Desktop（WSL2）；文件先行编写，安装后立即验证 |
-| 需要 DeepSeek API Key | 聊天功能无法真实调用 | `.env` 配置注入；无 Key 时后端返回明确错误提示，不影响其余功能验收 |
-| 本机未安装 MySQL | 本地直跑后端受限 | 数据库统一走 MySQL 容器；本地开发也通过 `docker compose up db` 提供 |
-| GitHub 网络访问 | 推送/PR 可能缓慢 | 使用代理或重试；仓库保持小而精简 |
-| gh CLI 未安装 | 无法命令行建仓库/PR | 可选：网页手动创建仓库与 PR，或使用 Git PAT 推送 |
+| 风险/依赖 | 影响 | 应对 |
+|-----------|------|------|
+| Docker Desktop 未安装 | M6 无法实测 | 文件已就绪+YAML 校验；用户安装后立即验证 |
+| GitHub Token 未提供 | T13 阻塞 | 用户创建 classic PAT（repo scope）后全自动执行 |
+| DeepSeek API Key 未提供 | 真实对话不可用 | 无 Key 时返回明确错误（已实现）；引导用户平台注册充值 |
+| DuckDuckGo 搜索可能被限流 | 联网搜索不稳定 | 15s 超时 + 失败降级为普通对话 + 前端提示，不影响主流程 |
+| bcrypt/PyJWT/ddgs 版本兼容 | 构建失败 | 锁定实测可用的版本号写入 requirements.txt |
+| v1→v2 数据库结构变更 | 旧库缺列报错 | 全新部署无影响；旧库 `docker compose down -v` 重建（README 注明） |
+| GitHub 网络 | 推送慢 | 重试 / 代理 |
 
-## 5. 验收对照表（开发规范 50 分）
+## 5. 验收对照表
 
-| 规范要求 | 分值 | 落实位置 |
-|----------|------|----------|
-| 1. 前后端分别初始化配置（React/FastAPI/MySQL） | 5 | T2、T3、T4 |
-| 2. 产出规格设计文件、计划文档 | 5 | T1（docs/SPEC.md、docs/PLAN.md） |
-| 3. GitFlow：main/dev/feature，main 禁改，任务走 feature→dev | 10 | 本文档 §2 + 各任务分支记录 |
-| 4. 功能完成后推送 dev，PR 合并到 main | 10 | T5 |
-| 5. 远程 main 保护：禁删、禁推、合并必须 PR | 5 | T5（GitHub 分支保护规则） |
-| 6. Docker 容器化部署 | 5 | T4 |
-| 7. AI 生成前后端 Dockerfile | 5 | T4（frontend/Dockerfile、backend/Dockerfile） |
-| 8. Docker Compose 编排前端/后端/数据库三容器 | 5 | T4（docker-compose.yml） |
+### 5.1 开发流程规范（50 分）
+
+| 规范要求 | 分值 | 落实 | 状态 |
+|----------|------|------|------|
+| 1. React/FastAPI/MySQL 前后端初始化配置 | 5 | T2/T3/T4 | ✅ |
+| 2. 规格设计文件、计划文档 | 5 | docs/SPEC.md、docs/PLAN.md（v2.0） | ✅ |
+| 3. GitFlow：main/dev/feature，main 禁改，任务走 feature→dev | 10 | §2 + 全部合并记录（git log 可查） | ✅ |
+| 4. 推送 dev，PR 合并到 main | 10 | T13 | ⏳ |
+| 5. 远程 main 保护：禁删/禁推/必须 PR | 5 | T13 | ⏳ |
+| 6. Docker 容器化部署 | 5 | T4 文件 + M6 实测 | ⏳ 文件✅ |
+| 7. AI 生成前后端 Dockerfile | 5 | frontend/Dockerfile、backend/Dockerfile | ✅ |
+| 8. Docker Compose 编排三容器 | 5 | docker-compose.yml（db+backend+frontend） | ✅ 文件 / ⏳ 实测 |
+
+### 5.2 功能需求（50 分）
+
+| 功能 | 分值 | 落实任务 | 状态 |
+|------|------|----------|------|
+| 1. 所有功能运行正常无报错无 bug | 5 | 冒烟测试（T7+）+ 构建验证 + M6 端到端 | ⏳ |
+| 2. 登录、注册 | 10 | T7 | ⏳ |
+| 3. Markdown 流式渲染输出 | 5 | T8 | ⏳ |
+| 4. 深度思考 | 10 | T10 | ⏳ |
+| 5. 联网搜索 | 10 | T11 | ⏳ |
+| 6. 会话管理 | 5 | T2/T3（增删切换）+ T12（重命名） | 部分✅ |
+| 7. 模型切换 | 5 | T9 | ⏳ |
 
 ## 6. 交付清单
 
-- [ ] `docs/SPEC.md`、`docs/PLAN.md`
-- [ ] `frontend/`（React 应用，可构建）
-- [ ] `backend/`（FastAPI 应用，Swagger 可用）
-- [ ] `frontend/Dockerfile`、`backend/Dockerfile`、`docker-compose.yml`
-- [ ] GitHub 远程仓库（main 受保护）+ 已合并的 PR
-- [ ] `README.md`（含本地开发与 Docker 部署说明）
+- [x] docs/SPEC.md、docs/PLAN.md（v2.0）
+- [ ] 登录注册（多用户隔离 + JWT）
+- [ ] Markdown 流式渲染
+- [ ] 深度思考面板（R1）
+- [ ] 联网搜索（来源展示 + 降级）
+- [ ] 模型切换（V3/R1）
+- [ ] 会话重命名
+- [ ] 冒烟测试全绿 + `npm run build` 零错误
+- [ ] Docker 三容器端到端验证
+- [ ] GitHub 远程仓库（main 受保护）+ 已合并 PR
+- [ ] README（含部署说明、旧库重建提示）
