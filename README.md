@@ -21,6 +21,7 @@
 |----|------|
 | 前端 | React 18 + Vite 5 + react-markdown |
 | 后端 | FastAPI + Uvicorn + SQLAlchemy 2 + PyMySQL |
+| LLM 服务 | DeepSeek 官方 API / **阿里云百炼**（OpenAI 兼容，`.env` 一键切换，代码零改动） |
 | 认证 | PyJWT（HS256）+ bcrypt |
 | 数据库 | MySQL 8.0 |
 | 部署 | Docker + Docker Compose + Nginx |

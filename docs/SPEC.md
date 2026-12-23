@@ -1,6 +1,7 @@
 # DeepSeek AI 聊天应用 — 规格设计文档（SPEC）
 
-> 版本：v2.0 ｜ 日期：2026-12-23 ｜ 状态：已评审
+> 版本：v2.1 ｜ 日期：2026-12-23 ｜ 状态：已评审
+> v2.1 变更：LLM 服务商可配置切换（DeepSeek 官方 / 阿里云百炼等 OpenAI 兼容接口），逻辑模型名映射，新增 `GET /api/models`
 > v2.0 变更：新增登录注册、Markdown 流式渲染、深度思考（R1）、联网搜索、模型切换、会话重命名
 
 ## 1. 项目概述
@@ -141,7 +142,20 @@ users 1 ──── * conversations 1 ──── * messages
 
 `GET /api/health` → `200 {"status":"ok"}`（无需认证，供容器健康检查）
 
-### 5.3 会话接口（均需认证，仅返回/操作本人会话）
+### 5.3 模型列表【v2.1 新增】
+
+`GET /api/models`（无需认证）→
+
+```json
+[
+  {"id": "deepseek-chat", "label": "qwen-plus（快速）"},
+  {"id": "deepseek-reasoner", "label": "deepseek-v4.1-flash（深度思考）"}
+]
+```
+
+前端模型下拉动态渲染；label 由后端配置生成（`MODEL_CHAT` / `MODEL_REASONER` 为服务商实际模型名），切换 LLM 服务商时前端零改动。
+
+### 5.4 会话接口（均需认证，仅返回/操作本人会话）
 
 | 接口 | 说明 | 响应 |
 |------|------|------|
@@ -151,7 +165,7 @@ users 1 ──── * conversations 1 ──── * messages
 | `DELETE /api/conversations/{id}` | 删除会话（级联删消息） | `204`；非本人/不存在 → `404` |
 | `GET /api/conversations/{id}/messages` | 消息列表（正序） | `[{id,role,content,reasoning,created_at}]` |
 
-### 5.4 流式聊天（核心接口，v2.0 升级）
+### 5.5 流式聊天（核心接口，v2.0 升级）
 
 `POST /api/conversations/{id}/chat`（需认证，仅会话属主）
 
@@ -160,7 +174,8 @@ users 1 ──── * conversations 1 ──── * messages
 ```json
 {
   "message": "什么是 gitflow？",
-  "model": "deepseek-chat",        // deepseek-chat（V3）| deepseek-reasoner（R1），非法值 → 400
+  "model": "deepseek-chat",        // 逻辑模型名：deepseek-chat | deepseek-reasoner，非法值 → 400
+                                    // 后端按 MODEL_CHAT/MODEL_REASONER 映射为服务商实际模型名【v2.1】
   "web_search": false              // 是否联网搜索
 }
 ```
@@ -244,8 +259,10 @@ Vite dev server proxy `/api` → `http://localhost:8000`，与生产 Nginx 行�
 | 变量 | 示例 | 说明 |
 |------|------|------|
 | `DEEPSEEK_API_KEY` | `sk-...` | 必填，否则聊天返回明确错误 |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | 可覆盖 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | API 基地址；百炼为 `https://dashscope.aliyuncs.com/compatible-mode/v1`【v2.1】 |
 | `DEEPSEEK_MODEL` | `deepseek-chat` | 默认模型（请求未指定时使用） |
+| `MODEL_CHAT`【v2.1】 | `deepseek-chat` | 逻辑「快速」模型映射的服务商实际模型名（百炼示例：`qwen-plus`） |
+| `MODEL_REASONER`【v2.1】 | `deepseek-reasoner` | 逻辑「深度思考」模型映射的实际模型名（百炼示例：`deepseek-v4.1-flash`） |
 | `DATABASE_URL` | `mysql+pymysql://root:root123@db:3306/deepseek_chat?charset=utf8mb4` | 容器内指向 `db` |
 | `JWT_SECRET` | 随机长字符串【v2.0】 | JWT 签名密钥，生产必改 |
 | `JWT_EXPIRE_HOURS` | `168` | token 有效期（默认 7 天） |

@@ -78,6 +78,9 @@ async def chat(
             detail=f"不支持的模型：{model}。允许值：{', '.join(sorted(ALLOWED_MODELS))}",
         )
 
+    # 逻辑模型名 → 服务商实际模型名（支持 DeepSeek 官方 / 阿里云百炼等兼容接口）
+    api_model = settings.model_chat if model == "deepseek-chat" else settings.model_reasoner
+
     # ---- 阶段一：校验会话属主、用户消息落库、加载历史（短会话，用完即关）----
     db = SessionLocal()
     try:
@@ -149,7 +152,7 @@ async def chat(
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": model,
+                        "model": api_model,
                         "messages": api_messages,
                         "stream": True,
                     },
