@@ -8,6 +8,7 @@ export default function Sidebar({
   onSelect,
   onNew,
   onDelete,
+  onRename,
   onLogout,
 }) {
   return (
@@ -34,6 +35,7 @@ export default function Sidebar({
               active={conv.id === currentId}
               onSelect={() => onSelect(conv.id)}
               onDelete={() => onDelete(conv.id)}
+              onRename={(id, title) => onRename(id, title)}
             />
           ))
         )}

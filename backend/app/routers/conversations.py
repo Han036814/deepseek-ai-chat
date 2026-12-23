@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import Conversation, Message, User
-from ..schemas import ConversationCreate, ConversationOut, MessageOut
+from ..schemas import (
+    ConversationCreate,
+    ConversationOut,
+    ConversationUpdate,
+    MessageOut,
+)
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -69,6 +74,34 @@ def create_conversation(
     db.commit()
     db.refresh(conv)
     return _conversation_dict(conv, 0)
+
+
+@router.put(
+    "/{conversation_id}", response_model=ConversationOut, summary="重命名会话"
+)
+def rename_conversation(
+    conversation_id: int,
+    payload: ConversationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """重命名本人会话（1–200 字符）。"""
+    conv = _get_owned_conversation(conversation_id, current_user, db)
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="标题不能为空")
+    conv.title = title[:200]
+    db.commit()
+    db.refresh(conv)
+    count = (
+        db.scalar(
+            select(func.count(Message.id)).where(
+                Message.conversation_id == conv.id
+            )
+        )
+        or 0
+    )
+    return _conversation_dict(conv, count)
 
 
 @router.delete("/{conversation_id}", status_code=204, summary="删除会话")

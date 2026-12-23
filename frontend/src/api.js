@@ -87,6 +87,11 @@ export const api = {
       body: JSON.stringify(title ? { title } : {}),
     }),
   deleteConversation: (id) => request(`/conversations/${id}`, { method: 'DELETE' }),
+  renameConversation: (id, title) =>
+    request(`/conversations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ title }),
+    }),
   listMessages: (id) => request(`/conversations/${id}/messages`),
 }
 
