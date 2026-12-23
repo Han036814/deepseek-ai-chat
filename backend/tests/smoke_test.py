@@ -61,6 +61,15 @@ def run_tests(client: TestClient):
     r = client.get("/api/health")
     check("GET /api/health → 200 ok", r.status_code == 200 and r.json().get("status") == "ok", r.text[:100])
 
+    r = client.get("/api/models")
+    check(
+        "GET /api/models → 2 个逻辑模型",
+        r.status_code == 200
+        and len(r.json()) == 2
+        and {m["id"] for m in r.json()} == {"deepseek-chat", "deepseek-reasoner"},
+        r.text[:150],
+    )
+
     print("== 注册 / 登录 ==")
     r = client.post("/api/auth/register", json={"username": "smoke_user", "password": "pass123456"})
     check("注册成功 → 201 + access_token", r.status_code == 201 and "access_token" in r.json(), f"{r.status_code} {r.text[:120]}")

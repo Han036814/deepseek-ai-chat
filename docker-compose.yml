@@ -33,8 +33,11 @@ services:
     restart: unless-stopped
     environment:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
-      DEEPSEEK_BASE_URL: https://api.deepseek.com
+      # LLM 服务商：默认 DeepSeek 官方；改用阿里云百炼时通过 .env 覆盖（见 .env.example）
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MODEL: deepseek-chat
+      MODEL_CHAT: ${MODEL_CHAT:-deepseek-chat}
+      MODEL_REASONER: ${MODEL_REASONER:-deepseek-reasoner}
       JWT_SECRET: ${JWT_SECRET:-please-change-me-to-a-random-long-string}
       DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@db:3306/deepseek_chat?charset=utf8mb4
     depends_on:

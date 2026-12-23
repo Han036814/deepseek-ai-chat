@@ -65,6 +65,7 @@ async function request(path, options = {}) {
 
 export const api = {
   health: () => request('/health'),
+  listModels: () => request('/models'),
 
   // ===== 认证 =====
   register: (username, password) =>
