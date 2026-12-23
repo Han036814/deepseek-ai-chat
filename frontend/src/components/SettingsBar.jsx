@@ -1,8 +1,14 @@
 /**
- * 聊天设置栏：模型切换下拉。
- * （深度思考开关、联网搜索开关在后续任务中扩展至此）
+ * 聊天设置栏：模型切换下拉 + 深度思考开关。
+ * 深度思考开关与模型选择双向联动：开=R1（deepseek-reasoner），关=V3（deepseek-chat）。
  */
 export default function SettingsBar({ model, onModelChange }) {
+  const deepThinking = model === 'deepseek-reasoner'
+
+  const toggleDeepThinking = () => {
+    onModelChange(deepThinking ? 'deepseek-chat' : 'deepseek-reasoner')
+  }
+
   return (
     <div className="settings-bar">
       <label className="setting-item">
@@ -12,6 +18,21 @@ export default function SettingsBar({ model, onModelChange }) {
           <option value="deepseek-reasoner">DeepSeek-R1（深度思考）</option>
         </select>
       </label>
+
+      <div className="setting-item">
+        <span className="setting-label">深度思考</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={deepThinking}
+          aria-label="深度思考开关"
+          className={`toggle-switch ${deepThinking ? 'on' : ''}`}
+          onClick={toggleDeepThinking}
+        >
+          <span className="toggle-knob" />
+        </button>
+        {deepThinking && <span className="setting-hint">R1 将展示思考过程</span>}
+      </div>
     </div>
   )
 }

@@ -71,6 +71,7 @@ class MessageOut(BaseModel):
     id: int
     role: str
     content: str
+    reasoning: str | None = None  # R1 深度思考过程（普通模型为 null）
     created_at: datetime
 
 

@@ -94,10 +94,13 @@ export const api = {
  * 发送聊天消息并消费 SSE 流。
  * @param {number} conversationId 会话 ID
  * @param {string} message 用户消息
- * @param {{model?: string, onToken?: (token: string) => void, onDone?: () => void}} callbacks
+ * @param {{model?: string, onToken?: (token: string) => void,
+ *          onReasoning?: (text: string) => void, onDone?: () => void}} callbacks
+ *   onToken      正文增量（{"token": "..."} 事件）
+ *   onReasoning  R1 深度思考增量（{"reasoning": "..."} 事件）
  * 流中出现 {"error": "..."} 事件或 HTTP 非 2xx 时抛出 ApiError。
  */
-export async function streamChat(conversationId, message, { model, onToken, onDone } = {}) {
+export async function streamChat(conversationId, message, { model, onToken, onReasoning, onDone } = {}) {
   const res = await fetch(`${BASE}/conversations/${conversationId}/chat`, {
     method: 'POST',
     headers: authHeaders(),
@@ -135,6 +138,7 @@ export async function streamChat(conversationId, message, { model, onToken, onDo
           }
           if (parsed.error) throw new ApiError(parsed.error, 200)
           if (parsed.token) onToken?.(parsed.token)
+          if (parsed.reasoning) onReasoning?.(parsed.reasoning)
         }
       }
     }

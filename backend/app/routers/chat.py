@@ -116,7 +116,8 @@ async def chat(
 
     # ---- 阶段三：代理 DeepSeek 流式响应 ----
     async def deepseek_stream():
-        collected: list[str] = []
+        collected: list[str] = []        # 正文增量
+        reasoning_parts: list[str] = []  # R1 深度思考增量
         db = SessionLocal()
         try:
             async with httpx.AsyncClient(
@@ -149,16 +150,26 @@ async def chat(
                             break
                         try:
                             chunk = json.loads(data)
-                            token = chunk["choices"][0].get("delta", {}).get("content")
+                            delta = chunk["choices"][0].get("delta", {})
+                            token = delta.get("content")
+                            reasoning = delta.get("reasoning_content")  # 仅 R1 返回
                         except (json.JSONDecodeError, KeyError, IndexError):
                             continue
+                        if reasoning:
+                            reasoning_parts.append(reasoning)
+                            yield sse_event({"reasoning": reasoning})
                         if token:
                             collected.append(token)
                             yield sse_event({"token": token})
 
-            # 流正常结束：assistant 完整回复落库
+            # 流正常结束：assistant 完整回复（含思考过程）落库
             db.add(
-                Message(conversation_id=conversation_id, role="assistant", content="".join(collected))
+                Message(
+                    conversation_id=conversation_id,
+                    role="assistant",
+                    content="".join(collected),
+                    reasoning="".join(reasoning_parts) or None,
+                )
             )
             conv = db.get(Conversation, conversation_id)
             if conv is not None:
