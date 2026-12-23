@@ -1,0 +1,160 @@
+"""流式聊天路由：代理 DeepSeek API，以 SSE 形式向前端逐 token 返回。
+
+处理流程（对应 SPEC 5.6）：
+1. 校验会话存在，用户消息落库（标题自动取首条消息前 20 字）；
+2. 读取会话历史，调用 DeepSeek /chat/completions（stream=true）；
+3. 逐块透传 token，累积完整回复；
+4. 流正常结束后 assistant 回复落库，发送 [DONE]；
+5. 任何失败路径（无 Key / HTTP 错误 / 连接异常）发送 error 事件，
+   并回滚删除刚存入的用户消息，避免悬空数据。
+"""
+
+import json
+import logging
+from datetime import datetime
+
+import httpx
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+
+from ..config import settings
+from ..database import SessionLocal
+from ..models import Conversation, Message
+from ..schemas import ChatRequest
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/conversations", tags=["chat"])
+
+DEFAULT_TITLE = "新会话"
+
+# SSE 响应头：X-Accel-Buffering 确保 Nginx 不缓冲流式输出
+SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
+
+
+def sse_event(data: dict | str) -> str:
+    """编码一条 SSE 事件。"""
+    payload = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
+    return f"data: {payload}\n\n"
+
+
+def _rollback_user_message(message_id: int) -> None:
+    """聊天失败时删除已落库的用户消息，保持数据一致。"""
+    db = SessionLocal()
+    try:
+        msg = db.get(Message, message_id)
+        if msg is not None:
+            db.delete(msg)
+            db.commit()
+    finally:
+        db.close()
+
+
+@router.post("/{conversation_id}/chat", summary="流式聊天（SSE）")
+async def chat(conversation_id: int, payload: ChatRequest):
+    user_text = payload.message.strip()
+    if not user_text:
+        raise HTTPException(status_code=400, detail="消息内容不能为空")
+
+    # ---- 阶段一：校验会话、用户消息落库、加载历史（短会话，用完即关）----
+    db = SessionLocal()
+    try:
+        conversation = db.get(Conversation, conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="会话不存在")
+
+        user_msg = Message(conversation_id=conversation_id, role="user", content=user_text)
+        db.add(user_msg)
+        conversation.updated_at = datetime.now()
+        if conversation.title == DEFAULT_TITLE:
+            conversation.title = user_text[:20]
+        db.commit()
+        user_msg_id = user_msg.id
+
+        history = db.scalars(
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.id)
+        ).all()
+        deepseek_messages = [{"role": m.role, "content": m.content} for m in history]
+    finally:
+        db.close()
+
+    # ---- 阶段二：API Key 缺失 → 回滚并返回错误事件 ----
+    if not settings.deepseek_api_key:
+        _rollback_user_message(user_msg_id)
+        logger.warning("DEEPSEEK_API_KEY 未配置，无法调用 DeepSeek API")
+
+        async def missing_key_stream():
+            yield sse_event({"error": "未配置 DEEPSEEK_API_KEY，请在 backend/.env 中填写后重启服务"})
+
+        return StreamingResponse(
+            missing_key_stream(), media_type="text/event-stream", headers=SSE_HEADERS
+        )
+
+    # ---- 阶段三：代理 DeepSeek 流式响应 ----
+    async def deepseek_stream():
+        collected: list[str] = []
+        db = SessionLocal()
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(60.0, connect=10.0)
+            ) as client:
+                async with client.stream(
+                    "POST",
+                    f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {settings.deepseek_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.deepseek_model,
+                        "messages": deepseek_messages,
+                        "stream": True,
+                    },
+                ) as resp:
+                    if resp.status_code != 200:
+                        body = (await resp.aread()).decode("utf-8", errors="replace")[:300]
+                        logger.error("DeepSeek API 返回 HTTP %s: %s", resp.status_code, body)
+                        yield sse_event({"error": f"DeepSeek API 调用失败（HTTP {resp.status_code}）：{body}"})
+                        return
+
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[len("data:"):].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data)
+                            token = chunk["choices"][0].get("delta", {}).get("content")
+                        except (json.JSONDecodeError, KeyError, IndexError):
+                            continue
+                        if token:
+                            collected.append(token)
+                            yield sse_event({"token": token})
+
+            # 流正常结束：assistant 完整回复落库
+            db.add(
+                Message(conversation_id=conversation_id, role="assistant", content="".join(collected))
+            )
+            conv = db.get(Conversation, conversation_id)
+            if conv is not None:
+                conv.updated_at = datetime.now()
+            db.commit()
+            yield sse_event("[DONE]")
+        except httpx.HTTPError as exc:
+            logger.exception("连接 DeepSeek API 失败")
+            _rollback_user_message(user_msg_id)
+            yield sse_event({"error": f"无法连接 DeepSeek API：{exc}"})
+        finally:
+            db.close()
+
+    return StreamingResponse(
+        deepseek_stream(), media_type="text/event-stream", headers=SSE_HEADERS
+    )
