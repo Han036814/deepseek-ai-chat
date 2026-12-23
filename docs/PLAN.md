@@ -68,7 +68,7 @@ Settings → Branches → protection rule → `main`：Require a pull request be
 | M4 | 深度思考 + 联网搜索 | T10–T11 | ✅ 完成（必应搜索实测国内可达） |
 | M5 | 会话重命名 + 全量测试 | T12 + 冒烟 | ✅ 完成（冒烟 32 项全过） |
 | M6 | Docker 端到端验证 | T4 实测 | ⏳（等 Docker Desktop） |
-| M7 | 远程仓库 + 分支保护 + PR 交付 | T13 | ⏳（等 GitHub Token） |
+| M7 | 远程仓库 + 分支保护 + PR 交付 | T13 | ✅ 完成（2026-12-23：仓库已建、main 保护生效、PR #1 已合并） |
 
 ## 4. 依赖与风险
 
@@ -91,8 +91,8 @@ Settings → Branches → protection rule → `main`：Require a pull request be
 | 1. React/FastAPI/MySQL 前后端初始化配置 | 5 | T2/T3/T4 | ✅ |
 | 2. 规格设计文件、计划文档 | 5 | docs/SPEC.md、docs/PLAN.md（v2.0） | ✅ |
 | 3. GitFlow：main/dev/feature，main 禁改，任务走 feature→dev | 10 | §2 + 全部合并记录（git log 可查） | ✅ |
-| 4. 推送 dev，PR 合并到 main | 10 | T13 | ⏳ |
-| 5. 远程 main 保护：禁删/禁推/必须 PR | 5 | T13 | ⏳ |
+| 4. 推送 dev，PR 合并到 main | 10 | T13 | ✅（[PR #1](https://github.com/Han036814/deepseek-ai-chat/pull/1) 已合并） |
+| 5. 远程 main 保护：禁删/禁推/必须 PR | 5 | T13 | ✅（保护规则已验证生效） |
 | 6. Docker 容器化部署 | 5 | T4 文件 + M6 实测 | ⏳ 文件✅ |
 | 7. AI 生成前后端 Dockerfile | 5 | frontend/Dockerfile、backend/Dockerfile | ✅ |
 | 8. Docker Compose 编排三容器 | 5 | docker-compose.yml（db+backend+frontend） | ✅ 文件 / ⏳ 实测 |
@@ -120,5 +120,5 @@ Settings → Branches → protection rule → `main`：Require a pull request be
 - [x] 会话重命名
 - [x] 冒烟测试全绿（32/32）+ 渲染测试全绿（11/11）+ `npm run build` 零错误
 - [ ] Docker 三容器端到端验证（等 Docker Desktop 安装）
-- [ ] GitHub 远程仓库（main 受保护）+ 已合并 PR（等 Token）
+- [x] GitHub 远程仓库 `Han036814/deepseek-ai-chat`（main 受保护：禁删/禁推/必须 PR）+ PR #1 已合并
 - [x] README（含部署说明、旧库重建提示）

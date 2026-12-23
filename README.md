@@ -1,5 +1,7 @@
 # DeepSeek AI 聊天应用
 
+> 📦 远程仓库：<https://github.com/Han036814/deepseek-ai-chat> ｜ 首次交付 PR：[#1](https://github.com/Han036814/deepseek-ai-chat/pull/1)（已合并，main 受保护）
+
 基于 **React + FastAPI + MySQL** 的全栈 AI 聊天应用，对接 DeepSeek API。支持多用户登录注册、多会话管理、SSE 流式对话、Markdown 渲染、深度思考（R1）、联网搜索与模型切换，使用 **Docker Compose** 一键容器化部署。
 
 ## ✨ 功能特性
