@@ -1,6 +1,15 @@
 import ConversationItem from './ConversationItem.jsx'
 
-export default function Sidebar({ conversations, currentId, loading, onSelect, onNew, onDelete }) {
+export default function Sidebar({
+  conversations,
+  currentId,
+  loading,
+  user,
+  onSelect,
+  onNew,
+  onDelete,
+  onLogout,
+}) {
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
@@ -30,7 +39,17 @@ export default function Sidebar({ conversations, currentId, loading, onSelect, o
         )}
       </nav>
 
-      <footer className="sidebar-footer">React · FastAPI · MySQL</footer>
+      <footer className="sidebar-footer">
+        <div className="user-info">
+          <span className="user-avatar">{user?.username?.[0]?.toUpperCase() || '?'}</span>
+          <span className="user-name" title={user?.username}>
+            {user?.username}
+          </span>
+        </div>
+        <button className="logout-btn" onClick={onLogout}>
+          退出
+        </button>
+      </footer>
     </aside>
   )
 }

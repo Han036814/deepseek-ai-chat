@@ -14,13 +14,14 @@ import logging
 from datetime import datetime
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from ..config import settings
 from ..database import SessionLocal
-from ..models import Conversation, Message
+from ..deps import get_current_user
+from ..models import Conversation, Message, User
 from ..schemas import ChatRequest
 
 logger = logging.getLogger(__name__)
@@ -56,16 +57,21 @@ def _rollback_user_message(message_id: int) -> None:
 
 
 @router.post("/{conversation_id}/chat", summary="流式聊天（SSE）")
-async def chat(conversation_id: int, payload: ChatRequest):
+async def chat(
+    conversation_id: int,
+    payload: ChatRequest,
+    current_user: User = Depends(get_current_user),
+):
     user_text = payload.message.strip()
     if not user_text:
         raise HTTPException(status_code=400, detail="消息内容不能为空")
 
-    # ---- 阶段一：校验会话、用户消息落库、加载历史（短会话，用完即关）----
+    # ---- 阶段一：校验会话属主、用户消息落库、加载历史（短会话，用完即关）----
     db = SessionLocal()
     try:
         conversation = db.get(Conversation, conversation_id)
-        if conversation is None:
+        if conversation is None or conversation.user_id != current_user.id:
+            # 非本人会话一律 404，不泄露会话是否存在
             raise HTTPException(status_code=404, detail="会话不存在")
 
         user_msg = Message(conversation_id=conversation_id, role="user", content=user_text)

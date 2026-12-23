@@ -5,6 +5,44 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+# ===== 认证 =====
+
+
+class RegisterRequest(BaseModel):
+    """注册请求。"""
+
+    username: str = Field(..., min_length=3, max_length=20, description="用户名（3–20 字符）")
+    password: str = Field(..., min_length=6, max_length=72, description="密码（6–72 字符，bcrypt 上限）")
+
+
+class LoginRequest(BaseModel):
+    """登录请求。"""
+
+    username: str = Field(..., min_length=1, max_length=50)
+    password: str = Field(..., min_length=1, max_length=72)
+
+
+class UserOut(BaseModel):
+    """用户信息响应（不含密码哈希）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    """注册/登录成功响应：JWT + 用户信息。"""
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+# ===== 会话 / 消息 =====
+
+
 class ConversationCreate(BaseModel):
     """创建会话请求体（title 可选）。"""
 

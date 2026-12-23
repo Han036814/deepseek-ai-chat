@@ -1,9 +1,52 @@
 import { useCallback, useEffect, useState } from 'react'
+import AuthPage from './AuthPage.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import ChatWindow from './components/ChatWindow.jsx'
-import { api, streamChat } from './api.js'
+import { api, setStoredToken, streamChat } from './api.js'
 
+/**
+ * 应用入口：登录态门控。
+ * - 启动时用本地 token 调 /api/auth/me 校验；
+ * - 未登录/过期 → 渲染 AuthPage；已登录 → 渲染 ChatApp。
+ */
 export default function App() {
+  const [user, setUser] = useState(null)
+  const [checking, setChecking] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .me()
+      .then((u) => {
+        if (!cancelled) setUser(u)
+      })
+      .catch(() => {
+        setStoredToken('') // token 缺失/无效/过期 → 清除
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleLogout = useCallback(() => {
+    setStoredToken('')
+    setUser(null)
+  }, [])
+
+  if (checking) {
+    return <div className="loading-screen">加载中…</div>
+  }
+  if (!user) {
+    return <AuthPage onLogin={setUser} />
+  }
+  return <ChatApp user={user} onLogout={handleLogout} />
+}
+
+/** 已登录后的聊天主应用 */
+function ChatApp({ user, onLogout }) {
   const [conversations, setConversations] = useState([])
   const [currentId, setCurrentId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -11,13 +54,25 @@ export default function App() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  // 统一错误处理：401 → 退出登录；其他 → 显示错误条
+  const handleError = useCallback(
+    (e, prefix = '') => {
+      if (e.unauthorized) {
+        onLogout()
+        return
+      }
+      setError(`${prefix}${e.message}`)
+    },
+    [onLogout],
+  )
+
   const refreshConversations = useCallback(async () => {
     try {
       setConversations(await api.listConversations())
     } catch (e) {
-      setError(`加载会话列表失败：${e.message}`)
+      handleError(e, '加载会话列表失败：')
     }
-  }, [])
+  }, [handleError])
 
   // 初始加载会话列表
   useEffect(() => {
@@ -37,12 +92,12 @@ export default function App() {
         if (!cancelled) setMessages(msgs)
       })
       .catch((e) => {
-        if (!cancelled) setError(`加载消息失败：${e.message}`)
+        if (!cancelled) handleError(e, '加载消息失败：')
       })
     return () => {
       cancelled = true
     }
-  }, [currentId])
+  }, [currentId, handleError])
 
   const handleNewConversation = async () => {
     try {
@@ -51,7 +106,7 @@ export default function App() {
       setCurrentId(conv.id)
       await refreshConversations()
     } catch (e) {
-      setError(`创建会话失败：${e.message}`)
+      handleError(e, '创建会话失败：')
     }
   }
 
@@ -65,7 +120,7 @@ export default function App() {
       await refreshConversations()
       setError(null)
     } catch (e) {
-      setError(`删除会话失败：${e.message}`)
+      handleError(e, '删除会话失败：')
     }
   }
 
@@ -81,7 +136,7 @@ export default function App() {
         setCurrentId(convId)
         await refreshConversations()
       } catch (e) {
-        setError(`创建会话失败：${e.message}`)
+        handleError(e, '创建会话失败：')
         return
       }
     }
@@ -115,6 +170,11 @@ export default function App() {
         },
       })
     } catch (e) {
+      if (e.unauthorized) {
+        handleError(e)
+        setStreaming(false)
+        return
+      }
       setError(e.message)
       // 后端在失败时已回滚用户消息，重新拉取服务端真实状态
       try {
@@ -134,9 +194,11 @@ export default function App() {
         conversations={conversations}
         currentId={currentId}
         loading={loading}
+        user={user}
         onSelect={setCurrentId}
         onNew={handleNewConversation}
         onDelete={handleDelete}
+        onLogout={onLogout}
       />
       <ChatWindow
         messages={messages}
