@@ -126,6 +126,16 @@ function ChatApp({ user, onLogout }) {
     }
   }
 
+  const handleRename = async (id, title) => {
+    try {
+      await api.renameConversation(id, title)
+      await refreshConversations()
+      setError(null)
+    } catch (e) {
+      handleError(e, '重命名失败：')
+    }
+  }
+
   const handleSend = async (text) => {
     setError(null)
 
@@ -234,6 +244,7 @@ function ChatApp({ user, onLogout }) {
         onSelect={setCurrentId}
         onNew={handleNewConversation}
         onDelete={handleDelete}
+        onRename={handleRename}
         onLogout={onLogout}
       />
       <ChatWindow

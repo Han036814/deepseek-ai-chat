@@ -51,6 +51,12 @@ class ConversationCreate(BaseModel):
     )
 
 
+class ConversationUpdate(BaseModel):
+    """会话重命名请求体。"""
+
+    title: str = Field(..., min_length=1, max_length=200, description="新标题（1–200 字符）")
+
+
 class ConversationOut(BaseModel):
     """会话响应。"""
 

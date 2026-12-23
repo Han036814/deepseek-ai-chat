@@ -133,7 +133,8 @@ body {
   color: var(--text-muted);
 }
 
-.delete-btn {
+/* 会话项操作按钮（重命名 ✏️ / 删除 ✕，悬停显示） */
+.icon-btn {
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -142,16 +143,33 @@ body {
   padding: 4px 6px;
   border-radius: 6px;
   opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+  flex-shrink: 0;
 }
 
-.conversation-item:hover .delete-btn {
+.conversation-item:hover .icon-btn {
   opacity: 1;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .delete-btn:hover {
   color: var(--danger);
   background: rgba(229, 83, 75, 0.12);
+}
+
+/* 会话内联重命名输入框 */
+.rename-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
 }
 
 .sidebar-footer {

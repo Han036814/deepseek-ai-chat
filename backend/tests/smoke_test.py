@@ -102,6 +102,13 @@ def run_tests(client: TestClient):
     r = client.get("/api/conversations", headers=headers)
     check("会话列表 → 1 个会话", r.status_code == 200 and len(r.json()) == 1, r.text[:150])
 
+    print("== 会话重命名 ==")
+    r = client.put(f"/api/conversations/{conv_id}", headers=headers, json={"title": "我的新标题"})
+    check("重命名本人会话 → 200 + 新标题", r.status_code == 200 and r.json().get("title") == "我的新标题", f"{r.status_code} {r.text[:120]}")
+
+    r = client.put(f"/api/conversations/{conv_id}", headers=headers, json={"title": ""})
+    check("空标题重命名 → 422", r.status_code == 422, f"{r.status_code}")
+
     print("== 用户数据隔离 ==")
     r = client.post("/api/auth/register", json={"username": "other_user", "password": "pass123456"})
     check("第二个用户注册成功", r.status_code == 201, f"{r.status_code}")
@@ -115,6 +122,12 @@ def run_tests(client: TestClient):
 
     r = client.delete(f"/api/conversations/{conv_id}", headers=other_headers)
     check("其他用户删他人会话 → 404", r.status_code == 404, f"{r.status_code}")
+
+    r = client.put(f"/api/conversations/{conv_id}", headers=other_headers, json={"title": "被篡改"})
+    check("其他用户重命名他人会话 → 404", r.status_code == 404, f"{r.status_code}")
+
+    r = client.get("/api/conversations", headers=headers)
+    check("他人篡改无效，原标题保持", r.status_code == 200 and r.json()[0].get("title") == "我的新标题", r.text[:150])
 
     r = client.post(f"/api/conversations/{conv_id}/chat", headers=other_headers, json={"message": "你好"})
     check("其他用户向他人会话发消息 → 404", r.status_code == 404, f"{r.status_code}")
