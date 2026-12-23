@@ -71,6 +71,8 @@ class Message(Base):
     )
     role: Mapped[str] = mapped_column(String(16), nullable=False)  # user / assistant
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # R1 深度思考过程（仅 deepseek-reasoner 的 assistant 消息有值）
+    reasoning: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=datetime.now
     )

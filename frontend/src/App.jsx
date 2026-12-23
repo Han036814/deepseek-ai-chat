@@ -148,6 +148,7 @@ function ChatApp({ user, onLogout }) {
       id: `tmp-a-${Date.now()}`,
       role: 'assistant',
       content: '',
+      reasoning: '', // R1 深度思考过程（流式累积）
       created_at: now,
     }
     setMessages((prev) => [
@@ -158,9 +159,19 @@ function ChatApp({ user, onLogout }) {
     setStreaming(true)
 
     let acc = '' // 跨 token 回调累积 AI 回复全文
+    let reasoningAcc = '' // 跨回调累积 R1 思考过程
     try {
       await streamChat(convId, text, {
         model,
+        onReasoning: (chunk) => {
+          reasoningAcc += chunk
+          const snapshot = reasoningAcc
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantPlaceholder.id ? { ...m, reasoning: snapshot } : m,
+            ),
+          )
+        },
         onToken: (token) => {
           acc += token
           const snapshot = acc
